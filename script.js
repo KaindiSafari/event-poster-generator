@@ -686,7 +686,6 @@ if (aiRecommendBtn) {
 const searchBtn = document.getElementById('searchBtn');
 const loadMoreImagesButton = document.getElementById('loadMoreImages');
 const imageSearchInput = document.getElementById('imageSearch');
-const imageProviderSelect = document.getElementById('imageProvider');
 const imageResults = document.getElementById('imageResults');
 const imageSearchStatus = document.getElementById('imageSearchStatus');
 
@@ -702,8 +701,7 @@ async function searchBackgroundImages(page = 1) {
         return;
     }
 
-    const provider = imageProviderSelect.value;
-    const providerLabel = provider === 'pexels' ? 'Pexels' : 'Unsplash';
+    const providerLabel = 'Unsplash';
     const isNewSearch = page === 1;
     searchBtn.disabled = true;
     loadMoreImagesButton.disabled = true;
@@ -712,46 +710,33 @@ async function searchBackgroundImages(page = 1) {
 
     try {
         const params = new URLSearchParams({ query, page: String(page) });
-        const response = await fetch(`/api/${provider}?${params}`);
+        const response = await fetch(`/api/unsplash?${params}`);
         const data = await response.json().catch(() => ({}));
         if (!response.ok) {
             throw new Error(data.error || `${providerLabel} search is unavailable right now.`);
         }
         if (requestId !== imageSearchRequestId) return;
 
-        const photos = provider === 'pexels'
-            ? (Array.isArray(data.photos) ? data.photos : []).map(photo => ({
-                id: photo.id,
-                thumbnail: photo.src?.medium,
-                image: photo.src?.large2 || photo.src?.large,
-                photographer: photo.photographer || 'Pexels contributor',
-                creditUrl: photo.url,
-                provider: 'Pexels'
-            }))
-            : (Array.isArray(data.results) ? data.results : []).map(photo => ({
-                id: photo.id,
-                thumbnail: photo.urls?.small,
-                image: photo.urls?.regular,
-                photographer: photo.user?.name || 'Unsplash contributor',
-                creditUrl: photo.user?.links?.html || photo.links?.html || 'https://unsplash.com',
-                provider: 'Unsplash'
-            }));
-
-        const fallbackCreditUrl = provider === 'pexels' ? 'https://www.pexels.com' : 'https://unsplash.com';
+        const photos = (Array.isArray(data.results) ? data.results : []).map(photo => ({
+            id: photo.id,
+            thumbnail: photo.urls?.small,
+            image: photo.urls?.regular,
+            photographer: photo.user?.name || 'Unsplash contributor',
+            creditUrl: photo.user?.links?.html || photo.links?.html || 'https://unsplash.com',
+            provider: 'Unsplash'
+        }));
         const validPhotos = photos
             .filter(photo => isHttpsUrl(photo.thumbnail) && isHttpsUrl(photo.image))
             .map(photo => ({
                 ...photo,
                 creditUrl: isHttpsUrl(photo.creditUrl)
                     ? new URL(photo.creditUrl).href
-                    : fallbackCreditUrl
+                    : 'https://unsplash.com'
             }));
         validPhotos.forEach(photo => renderPhotoCard(photo));
 
         imageSearchPage = page;
-        imageSearchHasMore = page < 100 && (provider === 'pexels'
-            ? page * 12 < Number(data.total_results || 0)
-            : page < Number(data.total_pages || 0));
+        imageSearchHasMore = page < 100 && page < Number(data.total_pages || 0);
         loadMoreImagesButton.hidden = !imageSearchHasMore;
         imageSearchStatus.textContent = validPhotos.length
             ? `${imageResults.querySelectorAll('.photo-card').length} photos from ${providerLabel}. Select one to preview it.`
@@ -836,9 +821,6 @@ imageSearchInput.addEventListener('keydown', event => {
         event.preventDefault();
         searchBackgroundImages(1);
     }
-});
-imageProviderSelect.addEventListener('change', () => {
-    if (imageSearchInput.value.trim()) searchBackgroundImages(1);
 });
 document.querySelectorAll('.search-category').forEach(button => {
     button.addEventListener('click', () => {

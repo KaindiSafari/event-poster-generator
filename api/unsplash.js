@@ -19,7 +19,7 @@ export default async function handler(req, res) {
   const apiKey = process.env.UNSPLASH_KEY;
   if (!apiKey) {
     console.error('UNSPLASH_KEY is not configured');
-    return res.status(503).json({ error: 'Unsplash search is not configured. Try Pexels or upload a photo.' });
+    return res.status(503).json({ error: 'Unsplash search is not configured. Upload a photo or configure UNSPLASH_KEY.' });
   }
 
   const pageQuery = typeof req.query.page === 'string' ? req.query.page : '1';
@@ -39,7 +39,7 @@ export default async function handler(req, res) {
     if (!response.ok) {
       console.error(`Unsplash API returned HTTP ${response.status}`);
       return res.status(response.status === 429 ? 503 : 502).json({
-        error: 'Unsplash could not complete the photo search. Try again or switch to Pexels.'
+        error: 'Unsplash could not complete the photo search. Try again or upload a photo.'
       });
     }
 
