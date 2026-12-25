@@ -18,6 +18,10 @@ A free, easy-to-use tool for creating professional event posters. Perfect for co
 4. Click "Generate Poster"
 5. Download your poster!
 
+## Deployment Configuration
+
+AI template recommendations use Groq and require `GROQ_API_KEY` to be set in the Vercel project environment variables.
+
 ## Built With
 
 - HTML5 Canvas
