@@ -85,6 +85,37 @@
         <small class="input-hint">Change the highlight colour for the current template</small>
     </div>
 
+    <!-- BRAND KITS -->
+    <div class="brand-kit-section">
+        <h3>Brand Kits</h3>
+        <p class="section-tip">Save your recurring design settings and reuse them later.</p>
+
+        <div class="form-group">
+            <label for="brandKitSelect">Saved Kit</label>
+            <select id="brandKitSelect">
+                <option value="">Choose a brand kit</option>
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label for="brandKitName">Kit Name</label>
+            <input type="text" id="brandKitName" placeholder="e.g., Community Events">
+        </div>
+
+        <div class="brand-kit-actions">
+            <button id="saveBrandKit" type="button" class="btn-brand-kit">Save / Rename</button>
+            <button id="applyBrandKit" type="button" class="btn-brand-kit">Apply</button>
+            <button id="duplicateBrandKit" type="button" class="btn-brand-kit">Duplicate</button>
+            <button id="deleteBrandKit" type="button" class="btn-brand-kit btn-brand-kit-danger">Delete</button>
+        </div>
+
+        <div class="brand-kit-actions">
+            <button id="exportBrandKit" type="button" class="btn-brand-kit">Export</button>
+            <button id="importBrandKitButton" type="button" class="btn-brand-kit">Import</button>
+            <input type="file" id="importBrandKit" accept="application/json,.json" hidden>
+        </div>
+    </div>
+
     <!-- AI RECOMMENDATION BUTTON -->
     <div class="form-group">
         <button id="aiRecommend" type="button" class="btn-ai">
