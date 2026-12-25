@@ -4,20 +4,23 @@ A free, easy-to-use tool for creating professional event posters. Perfect for co
 
 ## Features
 
-- 4 beautiful template styles (Modern, Bold, Minimal, Retro)
+- 7 poster themes with a separate event-title font selector
 - Customizable event details
 - Instant preview
 - High-resolution PNG and JPG downloads (800x1200px)
+- Background-photo search from Unsplash or Pexels, plus local uploads
 - Optional QR codes for registration links, contact details, or custom text
 - 100% free and open source
 
 ## How to Use
 
 1. Visit the live site: [Event Poster Generator](#)
-2. Choose your template style
-3. Fill in your event details
-4. Click "Generate Poster"
+2. Choose a theme and event-name font
+3. Fill in your event details and customize the design
+4. Review the live preview; on mobile, use **Preview poster** to jump to it and **Back to editor** to return
 5. Download your poster!
+
+Search background photos by topic, use a popular category, and switch between Unsplash and Pexels. Results include photographer credits and a **Load more photos** option. Pexels search needs `PEXELS_API_KEY`; Unsplash search needs `UNSPLASH_KEY`. Configure the keys as Vercel environment variables rather than putting them in client code. Pexels is optional; when its key is missing, users can switch to configured Unsplash search or upload a photo.
 
 Optionally add a QR code from the QR section. Choose its size and position, use custom horizontal and vertical controls, and add a short label. QR codes are generated in the browser and are included in PNG, JPG, and A4 print-size downloads.
 

@@ -16,7 +16,7 @@
         <div class="container">
             <!-- Input Section -->
 <div class="input-section">
-    <h2>Event Details</h2>
+    <h2 tabindex="-1">Event Details</h2>
     <button id="clearDraft" type="button" class="btn-clear-draft" style="display:none;">Clear saved draft</button>
     <p class="section-tip">Fill in your event information first</p>
 
@@ -51,186 +51,195 @@
         <small class="input-hint">Any extra information attendees should know</small>
     </div>
 
-    <!-- DIVIDER -->
-    <div style="border-top: 2px solid rgba(102, 92, 238, 0.2); margin: 2rem 0;"></div>
-
-    <!-- TEMPLATE SELECTION -->
-    <h3 style="color: #667eea; margin-bottom: 1rem;">Choose Design Style</h3>
-
-    <div class="form-group">
-        <label>Template Style</label>
-        <select id="template">
-            <option value="modern">Modern and Clean</option>
-            <option value="bold">Bold and Vibrant</option>
-            <option value="minimal">Minimalist</option>
-            <option value="retro">Retro Vibes</option>
-        </select>
-        <small class="input-hint">Each style has unique fonts and layouts!</small>
-    </div>
-
-    <!-- TEXT POSITION SLIDER -->
-    <div class="form-group">
-        <label>Event Name Position <span id="textPositionValue" style="color:#667eea;">0</span></label>
-        <input type="range" id="textPositionSlider" min="-200" max="200" value="0" step="10">
-        <small class="input-hint">Slide to move the event name up or down</small>
-    </div>
-
-    <!-- ACCENT COLOUR PICKER -->
-    <div class="form-group">
-        <label>Accent Colour</label>
-        <div style="display:flex; align-items:center; gap:1rem;">
-            <input type="color" id="accentColor" value="#6C5CE7" style="width:48px; height:48px; padding:2px; border-radius:8px; cursor:pointer; border:2px solid rgba(102,92,238,0.3); background:none;">
-            <button id="resetAccentColor" type="button" class="btn-reset-color">Reset to default</button>
-        </div>
-        <small class="input-hint">Change the highlight colour for the current template</small>
-    </div>
-
-    <!-- BRAND KITS -->
-    <div class="brand-kit-section">
-        <h3>Brand Kits</h3>
-        <p class="section-tip">Save your recurring design settings and reuse them later.</p>
-
+    <details class="editor-accordion" open>
+        <summary>Style & layout</summary>
         <div class="form-group">
-            <label for="brandKitSelect">Saved Kit</label>
-            <select id="brandKitSelect">
-                <option value="">Choose a brand kit</option>
+            <label>Choose a theme</label>
+            <div id="themeChoices" class="theme-grid" role="group" aria-label="Poster theme"></div>
+            <select id="template" class="visually-hidden" aria-hidden="true" tabindex="-1">
+                <option value="modern">Modern and Clean</option>
+                <option value="bold">Bold and Vibrant</option>
+                <option value="minimal">Minimalist</option>
+                <option value="retro">Retro Vibes</option>
+                <option value="festival">Festival</option>
+                <option value="elegant">Elegant</option>
+                <option value="nature">Nature</option>
             </select>
         </div>
 
         <div class="form-group">
-            <label for="brandKitName">Kit Name</label>
-            <input type="text" id="brandKitName" placeholder="e.g., Community Events">
-        </div>
-
-        <div class="brand-kit-actions">
-            <button id="saveBrandKit" type="button" class="btn-brand-kit">Save / Rename</button>
-            <button id="applyBrandKit" type="button" class="btn-brand-kit">Apply</button>
-            <button id="duplicateBrandKit" type="button" class="btn-brand-kit">Duplicate</button>
-            <button id="deleteBrandKit" type="button" class="btn-brand-kit btn-brand-kit-danger">Delete</button>
-        </div>
-
-        <div class="brand-kit-actions">
-            <button id="exportBrandKit" type="button" class="btn-brand-kit">Export</button>
-            <button id="importBrandKitButton" type="button" class="btn-brand-kit">Import</button>
-            <input type="file" id="importBrandKit" accept="application/json,.json" hidden>
-        </div>
-    </div>
-
-    <!-- AI RECOMMENDATION BUTTON -->
-    <div class="form-group">
-        <button id="aiRecommend" type="button" class="btn-ai">
-            AI: Recommend Best Template for my Event
-        </button>
-
-        <small class="input-hint"style="color: #7f8c8d;"></small>
-        <div id="aiResult"></div>
-    </div>
-
-    <!-- POSTER SIZE -->
-    <div class="form-group">
-        <label>Poster Size</label>
-        <select id="posterSize">
-            <option value="print">Print / General (800x1200)</option>
-            <option value="instagram-post">Instagram Post (1080x1080)</option>
-            <option value="instagram-story">Instagram Story (1080x1920)</option>
-            <option value="facebook">Facebook Event (1920x1080)</option>
-            <option value="a4">A4 Printable (2480x3508)</option>
-        </select>
-        <small class="input-hint">Choose based on where you'll share it</small>
-    </div>
-
-    <!-- DIVIDER -->
-    <div style="border-top: 2px solid rgba(102, 92, 238, 0.2); margin: 2rem 0;"></div>
-
-    <!-- IMAGE UPLOAD SECTION -->
-    <div class="image-upload-section">
-        <h3 style="color: #667eea; margin-bottom: 0.5rem;">Add Background Image</h3>
-        <p class="section-tip">Search for free photos or upload your own. Images appear as full backgrounds!</p>
-
-        <!-- AI Image Search -->
-        <div class="form-group">
-            <label>Search Free Images (Powered by Unsplash)</label>
-            <div style="display: flex; gap: 0.5rem;">
-                <input type="text" id="imageSearch" placeholder="Try: church, party, nature, food, people...">
-                <button id="searchBtn" type="button" style="padding: 0.75rem 1.5rem; background: #667eea; color: white; border: none; border-radius: 8px; cursor: pointer; white-space: nowrap; font-weight: 600;">Search</button>
-            </div>
-
-            <!-- SUGGESTIONS DIV - FIXED! -->
-            <div id="searchSuggestions" style="display: flex; gap: 0.5rem; margin-top: 0.75rem; flex-wrap: wrap; min-height: 35px;">
-                <!-- Pills appear here -->
-            </div>
-            <small class="input-hint">Click suggestions above or type your own search</small>
-        </div>
-
-        <!-- Search Results -->
-        <div id="imageResults" style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.5rem; margin-top: 1rem;">
-            <!-- Images appear here -->
-        </div>
-
-        <!-- OR Manual Upload -->
-        <div style="text-align: center; margin: 1.5rem 0; color: #b8b9c7; font-weight: 600;">
-            OR
-        </div>
-
-        <label for="imageUpload" class="upload-btn">
-            Upload Your Own Image
-        </label>
-        <input type="file" id="imageUpload" accept="image/*">
-        <img id="imagePreview" alt="Image preview" style="display: none; margin-top: 1rem; max-width: 150px; border-radius: 8px; border: 2px solid rgba(102, 92, 238, 0.3);">
-    </div>
-
-    <div class="qr-code-section">
-        <h3>Add a QR Code</h3>
-        <p class="section-tip">Add a registration link, contact detail, or custom text. QR codes are generated in your browser.</p>
-
-        <div class="form-group">
-            <label for="qrValue">Link or text</label>
-            <input type="text" id="qrValue" maxlength="2048" placeholder="https://example.com/register">
-            <small id="qrValidation" class="qr-validation" role="status" aria-live="polite"></small>
-        </div>
-
-        <div class="form-group">
-            <label for="qrLabel">Optional label</label>
-            <input type="text" id="qrLabel" maxlength="40" placeholder="Scan to register">
-        </div>
-
-        <div class="form-group">
-            <label for="qrPosition">Position</label>
-            <select id="qrPosition">
-                <option value="bottom-right">Bottom right</option>
-                <option value="bottom-left">Bottom left</option>
-                <option value="top-right">Top right</option>
-                <option value="top-left">Top left</option>
-                <option value="center">Center</option>
-                <option value="custom">Custom</option>
+            <label for="titleFont">Event name font</label>
+            <select id="titleFont">
+                <option value="clean">Clean sans</option>
+                <option value="editorial">Elegant serif</option>
+                <option value="display">Bold display</option>
+                <option value="rounded">Rounded</option>
+                <option value="mono">Typewriter</option>
             </select>
         </div>
 
-        <div id="qrCustomPositionControls" hidden>
+        <div class="form-group">
+            <label for="textPositionSlider">Event name position <span id="textPositionValue">0</span></label>
+            <input type="range" id="textPositionSlider" min="-200" max="200" value="0" step="10">
+            <small class="input-hint">Move the title up or down</small>
+        </div>
+
+        <div class="form-group">
+            <label for="accentColor">Accent colour</label>
+            <div class="accent-color-controls">
+                <input type="color" id="accentColor" value="#6C5CE7">
+                <button id="resetAccentColor" type="button" class="btn-reset-color">Reset to default</button>
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label for="posterSize">Poster size</label>
+            <select id="posterSize">
+                <option value="print">Print / General (800x1200)</option>
+                <option value="instagram-post">Instagram Post (1080x1080)</option>
+                <option value="instagram-story">Instagram Story (1080x1920)</option>
+                <option value="facebook">Facebook Event (1920x1080)</option>
+                <option value="a4">A4 Printable (2480x3508)</option>
+            </select>
+        </div>
+    </details>
+
+    <details class="editor-accordion">
+        <summary>Brand kits</summary>
+        <div class="brand-kit-section">
+            <p class="section-tip">Save your recurring design settings and reuse them later.</p>
             <div class="form-group">
-                <label for="qrX">Horizontal position <span id="qrXValue">50%</span></label>
-                <input type="range" id="qrX" min="0" max="100" value="50">
+                <label for="brandKitSelect">Saved kit</label>
+                <select id="brandKitSelect">
+                    <option value="">Choose a brand kit</option>
+                </select>
             </div>
-            <div class="form-group">
-                <label for="qrY">Vertical position <span id="qrYValue">50%</span></label>
-                <input type="range" id="qrY" min="0" max="100" value="50">
-            </div>
-        </div>
 
-        <div class="form-group">
-            <label for="qrSize">Size</label>
-            <select id="qrSize">
-                <option value="small">Small</option>
-                <option value="medium" selected>Medium</option>
-                <option value="large">Large</option>
-            </select>
+            <div class="form-group">
+                <label for="brandKitName">Kit name</label>
+                <input type="text" id="brandKitName" placeholder="e.g., Community Events">
+            </div>
+
+            <div class="brand-kit-actions">
+                <button id="saveBrandKit" type="button" class="btn-brand-kit">Save / Rename</button>
+                <button id="applyBrandKit" type="button" class="btn-brand-kit">Apply</button>
+                <button id="duplicateBrandKit" type="button" class="btn-brand-kit">Duplicate</button>
+                <button id="deleteBrandKit" type="button" class="btn-brand-kit btn-brand-kit-danger">Delete</button>
+            </div>
+
+            <div class="brand-kit-actions">
+                <button id="exportBrandKit" type="button" class="btn-brand-kit">Export</button>
+                <button id="importBrandKitButton" type="button" class="btn-brand-kit">Import</button>
+                <input type="file" id="importBrandKit" accept="application/json,.json" hidden>
+            </div>
         </div>
-    </div>
+    </details>
+
+    <details class="editor-accordion">
+        <summary>AI design suggestion</summary>
+        <div class="form-group">
+            <button id="aiRecommend" type="button" class="btn-ai">Recommend a theme for my event</button>
+            <div id="aiResult" aria-live="polite"></div>
+        </div>
+    </details>
+
+    <details class="editor-accordion" open>
+        <summary>Background image</summary>
+        <div class="image-upload-section">
+            <p class="section-tip">Search by topic or category, or upload your own photo.</p>
+            <div class="form-group">
+                <label for="imageProvider">Photo source</label>
+                <select id="imageProvider">
+                    <option value="unsplash">Unsplash</option>
+                    <option value="pexels">Pexels</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="imageSearch">Search photos</label>
+                <div class="image-search-controls">
+                    <input type="search" id="imageSearch" maxlength="120" placeholder="Try “community festival”">
+                    <button id="searchBtn" type="button" class="image-search-button">Search</button>
+                </div>
+                <div id="searchSuggestions" class="search-categories" role="group" aria-label="Popular photo categories">
+                    <button type="button" class="search-category" data-query="community gathering">Community</button>
+                    <button type="button" class="search-category" data-query="church worship">Church</button>
+                    <button type="button" class="search-category" data-query="nature landscape">Nature</button>
+                    <button type="button" class="search-category" data-query="food celebration">Food</button>
+                    <button type="button" class="search-category" data-query="music concert">Music</button>
+                    <button type="button" class="search-category" data-query="people celebration">Celebration</button>
+                </div>
+            </div>
+
+            <p id="imageSearchStatus" class="image-search-status" aria-live="polite"></p>
+            <div id="imageResults" class="image-results"></div>
+            <button id="loadMoreImages" type="button" class="btn-brand-kit" hidden>Load more photos</button>
+
+            <div class="manual-upload-divider">Or upload your own</div>
+            <label for="imageUpload" class="upload-btn">Choose an image</label>
+            <input type="file" id="imageUpload" accept="image/*">
+            <img id="imagePreview" alt="Selected background image preview" hidden>
+        </div>
+    </details>
+
+    <details class="editor-accordion">
+        <summary>QR code</summary>
+        <div class="qr-code-section">
+            <h3>Add a QR Code</h3>
+            <p class="section-tip">Add a registration link, contact detail, or custom text. QR codes are generated in your browser.</p>
+
+            <div class="form-group">
+                <label for="qrValue">Link or text</label>
+                <input type="text" id="qrValue" maxlength="2048" placeholder="https://example.com/register">
+                <small id="qrValidation" class="qr-validation" role="status" aria-live="polite"></small>
+            </div>
+
+            <div class="form-group">
+                <label for="qrLabel">Optional label</label>
+                <input type="text" id="qrLabel" maxlength="40" placeholder="Scan to register">
+            </div>
+
+            <div class="form-group">
+                <label for="qrPosition">Position</label>
+                <select id="qrPosition">
+                    <option value="bottom-right">Bottom right</option>
+                    <option value="bottom-left">Bottom left</option>
+                    <option value="top-right">Top right</option>
+                    <option value="top-left">Top left</option>
+                    <option value="center">Center</option>
+                    <option value="custom">Custom</option>
+                </select>
+            </div>
+
+            <div id="qrCustomPositionControls" hidden>
+                <div class="form-group">
+                    <label for="qrX">Horizontal position <span id="qrXValue">50%</span></label>
+                    <input type="range" id="qrX" min="0" max="100" value="50">
+                </div>
+                <div class="form-group">
+                    <label for="qrY">Vertical position <span id="qrYValue">50%</span></label>
+                    <input type="range" id="qrY" min="0" max="100" value="50">
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="qrSize">Size</label>
+                <select id="qrSize">
+                    <option value="small">Small</option>
+                    <option value="medium" selected>Medium</option>
+                    <option value="large">Large</option>
+                </select>
+            </div>
+        </div>
+    </details>
 </div>
 
             <!-- Preview Section -->
-            <div class="preview-section">
-                <h2>Preview</h2>
+            <div class="preview-section" id="posterPreview">
+                <div class="preview-heading">
+                    <h2 tabindex="-1">Poster preview</h2>
+                    <button id="backToEditor" type="button" class="btn-return-editor">Back to editor</button>
+                </div>
                 <p class="section-tip">Your poster preview appears here. Click Generate poster after filling the form!</p>
 
                 <canvas id="posterCanvas" width="800" height="1200"></canvas>
@@ -255,6 +264,8 @@
             </div>
         </div>
     </main>
+
+    <button id="mobilePreviewButton" type="button" aria-controls="posterPreview">Preview poster</button>
 
     <footer>
         <p>Built by Kaindi Safari ~ Free tool for all</p>
