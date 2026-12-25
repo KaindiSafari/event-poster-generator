@@ -486,7 +486,7 @@ if (aiRecommendBtn) {
             return;
         }
         
-        aiRecommendBtn.innerHTML = 'AI is thinking...';
+        aiRecommendBtn.textContent = 'AI is thinking...';
         aiRecommendBtn.disabled = true;
         
         try {
@@ -496,38 +496,49 @@ if (aiRecommendBtn) {
                 body: JSON.stringify({ eventName, eventDetails })
             });
             
-            const data = await response.json();
-            
-            if (data.error) {
-                throw new Error(data.error);
+            let data;
+            try {
+                data = await response.json();
+            } catch {
+                throw new Error('The recommendation service returned an invalid response.');
             }
             
-            const recommendation = data.choices[0].message.content.trim();
+            if (!data || typeof data !== 'object') {
+                throw new Error('The recommendation service returned an invalid response.');
+            }
+
+            if (!response.ok) {
+                throw new Error(data.error || `The recommendation service returned an error (${response.status}).`);
+            }
             
-            let selectedTemplate = 'modern';
-            if (recommendation.toLowerCase().includes('bold')) selectedTemplate = 'bold';
-            else if (recommendation.toLowerCase().includes('minimal')) selectedTemplate = 'minimal';
-            else if (recommendation.toLowerCase().includes('retro')) selectedTemplate = 'retro';
-            else if (recommendation.toLowerCase().includes('modern')) selectedTemplate = 'modern';
+            const selectedTemplate = data.template;
+            const recommendation = typeof data.recommendation === 'string'
+                ? data.recommendation.trim()
+                : '';
+            if (!['modern', 'bold', 'minimal', 'retro'].includes(selectedTemplate) || !recommendation) {
+                throw new Error('The recommendation service returned an invalid recommendation.');
+            }
             
             document.getElementById('template').value = selectedTemplate;
+            saveDraft();
+            generatePoster();
             
             const resultDiv = document.getElementById('aiResult');
             if (resultDiv) {
-                resultDiv.textContent = `AI says: ${recommendation}`;
+                resultDiv.textContent = `AI recommends ${selectedTemplate}: ${recommendation}`;
                 resultDiv.style.display = 'block';
             }
             
-            aiRecommendBtn.innerHTML = 'Template Selected!';
+            aiRecommendBtn.textContent = 'Template Selected!';
             setTimeout(() => {
-                aiRecommendBtn.innerHTML = 'AI: Recommend Best Template';
+                aiRecommendBtn.textContent = 'AI: Recommend Best Template';
                 aiRecommendBtn.disabled = false;
             }, 2000);
             
         } catch (error) {
             console.error('AI Error:', error);
-            showToast('AI recommendation failed. Please try again!', 'error');
-            aiRecommendBtn.innerHTML = 'AI: Recommend Best Template';
+            showToast(error.message || 'AI recommendation failed. Please try again!', 'error');
+            aiRecommendBtn.textContent = 'AI: Recommend Best Template';
             aiRecommendBtn.disabled = false;
         }
     });
