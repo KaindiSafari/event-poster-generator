@@ -178,6 +178,54 @@
         <input type="file" id="imageUpload" accept="image/*">
         <img id="imagePreview" alt="Image preview" style="display: none; margin-top: 1rem; max-width: 150px; border-radius: 8px; border: 2px solid rgba(102, 92, 238, 0.3);">
     </div>
+
+    <div class="qr-code-section">
+        <h3>Add a QR Code</h3>
+        <p class="section-tip">Add a registration link, contact detail, or custom text. QR codes are generated in your browser.</p>
+
+        <div class="form-group">
+            <label for="qrValue">Link or text</label>
+            <input type="text" id="qrValue" maxlength="2048" placeholder="https://example.com/register">
+            <small id="qrValidation" class="qr-validation" role="status" aria-live="polite"></small>
+        </div>
+
+        <div class="form-group">
+            <label for="qrLabel">Optional label</label>
+            <input type="text" id="qrLabel" maxlength="40" placeholder="Scan to register">
+        </div>
+
+        <div class="form-group">
+            <label for="qrPosition">Position</label>
+            <select id="qrPosition">
+                <option value="bottom-right">Bottom right</option>
+                <option value="bottom-left">Bottom left</option>
+                <option value="top-right">Top right</option>
+                <option value="top-left">Top left</option>
+                <option value="center">Center</option>
+                <option value="custom">Custom</option>
+            </select>
+        </div>
+
+        <div id="qrCustomPositionControls" hidden>
+            <div class="form-group">
+                <label for="qrX">Horizontal position <span id="qrXValue">50%</span></label>
+                <input type="range" id="qrX" min="0" max="100" value="50">
+            </div>
+            <div class="form-group">
+                <label for="qrY">Vertical position <span id="qrYValue">50%</span></label>
+                <input type="range" id="qrY" min="0" max="100" value="50">
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label for="qrSize">Size</label>
+            <select id="qrSize">
+                <option value="small">Small</option>
+                <option value="medium" selected>Medium</option>
+                <option value="large">Large</option>
+            </select>
+        </div>
+    </div>
 </div>
 
             <!-- Preview Section -->
@@ -193,6 +241,7 @@
 
                 <!-- Then Download & Copy buttons -->
                 <button id="downloadBtn" class="btn-secondary" style="background: linear-gradient(135deg, #765e76 0%, #8e598e 100%); margin-top: 1rem;">Download Poster</button>
+                <button id="downloadJpgBtn" class="btn-secondary" style="background: linear-gradient(135deg, #765e76 0%, #8e598e 100%); margin-top: 0.5rem;">Download JPG</button>
                 <button id="copyBtn" class="btn-secondary" style="background: linear-gradient(135deg, hsl(282, 10%, 41%) 0%, #8e44ad 100%); margin-top: 0.5rem;">Copy to Clipboard</button>
 
                 <!-- Share buttons -->
@@ -213,6 +262,7 @@
 
     </footer>
 
+    <script src="vendor/qrcode-generator-1.4.4.js"></script>
     <script src="script.js"></script>
 </body>
 </html>
