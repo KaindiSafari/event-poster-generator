@@ -57,6 +57,8 @@ const templates = {
 let uploadedImage = null;
 let textPositionOffset = 0;
 let userAccentColor = null;
+let qrRenderGeneration = 0;
+let qrRenderPromise = Promise.resolve();
 const templateAccentDefaults = {
     modern: '#6C5CE7',
     bold: '#FF6B6B',
@@ -100,6 +102,12 @@ function saveDraft() {
         posterSize: document.getElementById('posterSize').value,
         accentColor: userAccentColor,
         textPosition: textPositionOffset,
+        qrValue: document.getElementById('qrValue').value,
+        qrLabel: document.getElementById('qrLabel').value,
+        qrPosition: document.getElementById('qrPosition').value,
+        qrSize: document.getElementById('qrSize').value,
+        qrX: document.getElementById('qrX').value,
+        qrY: document.getElementById('qrY').value,
     };
     localStorage.setItem('eventPosterDraft', JSON.stringify(draft));
 }
@@ -115,7 +123,7 @@ function loadDraft() {
         localStorage.removeItem('eventPosterDraft');
         return false;
     }
-    if (!draft.eventName) return false;
+    if (!draft.eventName && !draft.qrValue) return false;
 
     ['eventName','eventDate','eventTime','eventLocation','eventDetails','template','posterSize'].forEach(id => {
         const el = document.getElementById(id);
@@ -145,6 +153,12 @@ function loadDraft() {
         if (positionValue) positionValue.textContent = String(position);
     }
 
+    ['qrValue', 'qrLabel', 'qrPosition', 'qrSize', 'qrX', 'qrY'].forEach(id => {
+        const element = document.getElementById(id);
+        if (element && typeof draft[id] === 'string') element.value = draft[id];
+    });
+    updateQrCustomPositionControls();
+
     const clearBtn = document.getElementById('clearDraft');
     if (clearBtn) clearBtn.style.display = 'inline-block';
 
@@ -161,6 +175,15 @@ function clearDraft() {
     });
     document.getElementById('template').value = 'modern';
     document.getElementById('posterSize').value = 'print';
+    document.getElementById('qrValue').value = '';
+    document.getElementById('qrLabel').value = '';
+    document.getElementById('qrPosition').value = 'bottom-right';
+    document.getElementById('qrSize').value = 'medium';
+    document.getElementById('qrX').value = '50';
+    document.getElementById('qrY').value = '50';
+    updateQrCustomPositionControls();
+    document.getElementById('qrValidation').textContent = '';
+    document.getElementById('qrValue').setAttribute('aria-invalid', 'false');
     canvas.width = posterSizes['print'].width;
     canvas.height = posterSizes['print'].height;
     document.getElementById('clearDraft').style.display = 'none';
@@ -785,7 +808,199 @@ function generatePoster() {
     const eventDetails = document.getElementById('eventDetails').value || '';
 
     drawPoster(template, eventName, eventDate, eventTime, eventLocation, eventDetails);
+    return renderQrOnPoster();
 }
+
+function getQrPayload(rawValue) {
+    const value = rawValue.trim();
+    if (!value) return { value: '', error: '' };
+    if (value.length > 2048 || /[\u0000-\u001f\u007f]/.test(value)) {
+        return { value: '', error: 'Use up to 2,048 characters without control characters.' };
+    }
+
+    const isColonPhrase = /^[a-z][a-z\d+.-]*:\s/i.test(value) &&
+        !/^(?:https?|mailto|tel|javascript|data|vbscript|file|blob|ftp):/i.test(value);
+    const looksLikeUrl = (/^[a-z][a-z\d+.-]*:/i.test(value) && !isColonPhrase) ||
+        /^(?:www\.)?[a-z\d-]+(?:\.[a-z\d-]+)+(?:[/:?#].*)?$/i.test(value);
+    if (!looksLikeUrl) return { value, error: '' };
+
+    const normalized = /^[a-z][a-z\d+.-]*:/i.test(value) ? value : `https://${value}`;
+    try {
+        const url = new URL(normalized);
+        if (!['http:', 'https:', 'mailto:', 'tel:'].includes(url.protocol)) {
+            return { value: '', error: 'Use an http(s) URL, email address, phone number, or plain text.' };
+        }
+        if (['http:', 'https:'].includes(url.protocol) && !url.hostname) {
+            return { value: '', error: 'Enter a complete web address, including its domain.' };
+        }
+        return { value: url.href, error: '' };
+    } catch (error) {
+        return { value: '', error: 'Enter a valid web address or plain text.' };
+    }
+}
+
+function renderQrOnPoster() {
+    const generation = ++qrRenderGeneration;
+    let finishRender;
+    qrRenderPromise = new Promise(resolve => {
+        finishRender = resolve;
+    });
+    const input = document.getElementById('qrValue');
+    const validation = document.getElementById('qrValidation');
+    const payload = getQrPayload(input.value);
+
+    validation.textContent = payload.error;
+    input.setAttribute('aria-invalid', String(Boolean(payload.error)));
+    if (!payload.value) {
+        finishRender();
+        return qrRenderPromise;
+    }
+
+    if (typeof window.qrcode !== 'function') {
+        validation.textContent = 'QR code generator is unavailable. Reload the page and try again.';
+        input.setAttribute('aria-invalid', 'true');
+        finishRender();
+        return qrRenderPromise;
+    }
+
+    try {
+        if (window.qrcode.stringToBytesFuncs['UTF-8']) {
+            window.qrcode.stringToBytes = window.qrcode.stringToBytesFuncs['UTF-8'];
+        }
+        const encoder = window.qrcode(0, 'M');
+        encoder.addData(payload.value, 'Byte');
+        encoder.make();
+        const svg = encoder.createSvgTag(4, 4, {
+            text: 'QR code for poster'
+        });
+        const image = new Image();
+        const imageUrl = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }));
+
+        image.onload = () => {
+            URL.revokeObjectURL(imageUrl);
+            if (generation === qrRenderGeneration) drawQrImage(image);
+            finishRender();
+        };
+        image.onerror = () => {
+            URL.revokeObjectURL(imageUrl);
+            if (generation === qrRenderGeneration) {
+                validation.textContent = 'Could not render this QR code. Try a shorter value.';
+                input.setAttribute('aria-invalid', 'true');
+            }
+            finishRender();
+        };
+        image.src = imageUrl;
+        return qrRenderPromise;
+    } catch (error) {
+        console.error('QR code generation failed:', error);
+        validation.textContent = 'Could not generate this QR code. Try a shorter value.';
+        input.setAttribute('aria-invalid', 'true');
+        finishRender();
+        return qrRenderPromise;
+    }
+}
+
+async function waitForQrRender() {
+    let generation;
+    do {
+        generation = qrRenderGeneration;
+        await qrRenderPromise;
+    } while (generation !== qrRenderGeneration);
+}
+
+async function refreshPosterForExport() {
+    if (document.getElementById('eventName').value.trim() || document.getElementById('qrValue').value.trim()) {
+        await generatePoster();
+        await waitForQrRender();
+    }
+}
+
+function drawQrImage(image) {
+    const dimension = Math.min(canvas.width, canvas.height);
+    const sizeRatios = { small: 0.15, medium: 0.22, large: 0.3 };
+    const size = Math.round(dimension * (sizeRatios[document.getElementById('qrSize').value] || sizeRatios.medium));
+    const padding = Math.max(8, Math.round(size * 0.07));
+    const label = document.getElementById('qrLabel').value.trim().slice(0, 40);
+    const labelHeight = label ? Math.max(22, Math.round(size * 0.18)) : 0;
+    const blockWidth = size + padding * 2;
+    const blockHeight = size + padding * 2 + labelHeight;
+    const margin = Math.round(dimension * 0.04);
+    const position = document.getElementById('qrPosition').value;
+    let x = margin;
+    let y = margin;
+
+    if (position === 'custom') {
+        const maxX = Math.max(margin, canvas.width - blockWidth - margin);
+        const maxY = Math.max(margin, canvas.height - blockHeight - margin);
+        x += (maxX - margin) * Number(document.getElementById('qrX').value) / 100;
+        y += (maxY - margin) * Number(document.getElementById('qrY').value) / 100;
+    } else if (position.includes('right')) {
+        x = canvas.width - blockWidth - margin;
+    }
+    if (position !== 'custom' && position.includes('bottom')) {
+        y = canvas.height - blockHeight - margin;
+    }
+    if (position === 'center') {
+        x = Math.round((canvas.width - blockWidth) / 2);
+        y = Math.round((canvas.height - blockHeight) / 2);
+    }
+
+    ctx.save();
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(x, y, blockWidth, blockHeight);
+    ctx.drawImage(image, x + padding, y + padding, size, size);
+    if (label) {
+        ctx.fillStyle = '#111111';
+        ctx.font = `600 ${Math.max(12, Math.round(size * 0.09))}px Arial, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(label, x + blockWidth / 2, y + padding + size + labelHeight / 2, blockWidth - padding);
+    }
+    ctx.restore();
+}
+
+function updateQrCustomPositionControls() {
+    const position = document.getElementById('qrPosition');
+    const controls = document.getElementById('qrCustomPositionControls');
+    if (!position || !controls) return;
+    controls.hidden = position.value !== 'custom';
+    document.getElementById('qrXValue').textContent = `${document.getElementById('qrX').value}%`;
+    document.getElementById('qrYValue').textContent = `${document.getElementById('qrY').value}%`;
+}
+
+['qrValue', 'qrLabel'].forEach(id => {
+    const input = document.getElementById(id);
+    input.addEventListener('input', () => {
+        saveDraft();
+        if (document.getElementById('eventName').value.trim() || document.getElementById('qrValue').value.trim()) {
+            generatePoster();
+        } else {
+            drawWelcomeScreen();
+        }
+    });
+});
+
+['qrPosition', 'qrSize'].forEach(id => {
+    document.getElementById(id).addEventListener('change', () => {
+        updateQrCustomPositionControls();
+        saveDraft();
+        if (document.getElementById('eventName').value.trim() || document.getElementById('qrValue').value.trim()) {
+            generatePoster();
+        } else {
+            drawWelcomeScreen();
+        }
+    });
+});
+
+['qrX', 'qrY'].forEach(id => {
+    document.getElementById(id).addEventListener('input', () => {
+        updateQrCustomPositionControls();
+        saveDraft();
+        if (document.getElementById('eventName').value.trim() || document.getElementById('qrValue').value.trim()) {
+            generatePoster();
+        }
+    });
+});
 
 generateBtn.addEventListener('click', generatePoster);
 
@@ -1286,7 +1501,8 @@ function wrapText(context, text, x, y, maxWidth, lineHeight) {
 }
 
 // ===== DOWNLOAD BUTTON =====
-downloadBtn.addEventListener('click', () => {
+downloadBtn.addEventListener('click', async () => {
+    await refreshPosterForExport();
     const link = document.createElement('a');
     const eventName = document.getElementById('eventName').value || 'event';
     link.download = `${eventName.toLowerCase().replace(/\s+/g, '-')}-poster.png`;
@@ -1299,7 +1515,12 @@ const copyBtn = document.getElementById('copyBtn');
 if (copyBtn) {
     copyBtn.addEventListener('click', async () => {
         try {
+            await refreshPosterForExport();
             canvas.toBlob(async (blob) => {
+                if (!blob) {
+                    showToast('Copy failed. Try Download instead!', 'error');
+                    return;
+                }
                 await navigator.clipboard.write([
                     new ClipboardItem({ 'image/png': blob })
                 ]);
@@ -1314,8 +1535,13 @@ if (copyBtn) {
 // ===== SHARE BUTTONS =====
 const shareWhatsApp = document.getElementById('shareWhatsApp');
 if (shareWhatsApp) {
-    shareWhatsApp.addEventListener('click', () => {
+    shareWhatsApp.addEventListener('click', async () => {
+        await refreshPosterForExport();
         canvas.toBlob((blob) => {
+            if (!blob) {
+                showToast('Could not prepare the poster for sharing.', 'error');
+                return;
+            }
             const file = new File([blob], 'poster.png', { type: 'image/png' });
             if (navigator.share) {
                 navigator.share({
@@ -1334,8 +1560,13 @@ if (shareWhatsApp) {
 
 const shareInstagram = document.getElementById('shareInstagram');
 if (shareInstagram) {
-    shareInstagram.addEventListener('click', () => {
+    shareInstagram.addEventListener('click', async () => {
+        await refreshPosterForExport();
         canvas.toBlob((blob) => {
+            if (!blob) {
+                showToast('Could not prepare the poster for sharing.', 'error');
+                return;
+            }
             const file = new File([blob], 'poster.png', { type: 'image/png' });
             if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
                 navigator.share({
@@ -1375,6 +1606,8 @@ if (shareTwitter) {
 
 // ===== INITIAL LOAD - WELCOME SCREEN =====
 function drawWelcomeScreen() {
+    qrRenderGeneration += 1;
+    qrRenderPromise = Promise.resolve();
     ctx.fillStyle = '#0f0f1e';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 

@@ -387,6 +387,27 @@ input[type="range"]::-webkit-slider-thumb:hover {
     border-color: #e74c3c;
 }
 
+.qr-code-section {
+    margin-top: 1.5rem;
+    padding: 1.25rem;
+    background: rgba(102, 92, 238, 0.08);
+    border: 1px solid rgba(102, 92, 238, 0.25);
+    border-radius: 12px;
+}
+
+.qr-code-section h3 {
+    color: #667eea;
+    margin-bottom: 0.5rem;
+}
+
+.qr-validation {
+    display: block;
+    min-height: 1.2em;
+    margin-top: 0.35rem;
+    color: #ff9a9a;
+    font-size: 0.85rem;
+}
+
 @media (max-width: 968px) {
     body {
         padding: 1rem;
