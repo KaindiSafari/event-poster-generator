@@ -98,6 +98,8 @@ function saveDraft() {
         eventDetails: document.getElementById('eventDetails').value,
         template: document.getElementById('template').value,
         posterSize: document.getElementById('posterSize').value,
+        accentColor: userAccentColor,
+        textPosition: textPositionOffset,
     };
     localStorage.setItem('eventPosterDraft', JSON.stringify(draft));
 }
@@ -105,7 +107,14 @@ function saveDraft() {
 function loadDraft() {
     const raw = localStorage.getItem('eventPosterDraft');
     if (!raw) return false;
-    const draft = JSON.parse(raw);
+    let draft;
+    try {
+        draft = JSON.parse(raw);
+    } catch (error) {
+        console.error('Unable to restore draft:', error);
+        localStorage.removeItem('eventPosterDraft');
+        return false;
+    }
     if (!draft.eventName) return false;
 
     ['eventName','eventDate','eventTime','eventLocation','eventDetails','template','posterSize'].forEach(id => {
@@ -116,6 +125,25 @@ function loadDraft() {
     const size = posterSizes[draft.posterSize] || posterSizes['print'];
     canvas.width = size.width;
     canvas.height = size.height;
+
+    if (templates[draft.template]) {
+        const accent = typeof draft.accentColor === 'string' &&
+            /^#[0-9a-f]{6}$/i.test(draft.accentColor)
+            ? draft.accentColor
+            : templateAccentDefaults[draft.template];
+        userAccentColor = accent;
+        const picker = document.getElementById('accentColor');
+        if (picker) picker.value = accent;
+
+        const position = Number.isInteger(draft.textPosition)
+            ? Math.max(-200, Math.min(200, draft.textPosition))
+            : 0;
+        textPositionOffset = position;
+        const slider = document.getElementById('textPositionSlider');
+        if (slider) slider.value = String(position);
+        const positionValue = document.getElementById('textPositionValue');
+        if (positionValue) positionValue.textContent = String(position);
+    }
 
     const clearBtn = document.getElementById('clearDraft');
     if (clearBtn) clearBtn.style.display = 'inline-block';
@@ -138,6 +166,272 @@ function clearDraft() {
     document.getElementById('clearDraft').style.display = 'none';
     showToast('Draft cleared', 'info');
     drawWelcomeScreen();
+}
+
+// ===== BRAND KITS =====
+const BRAND_KITS_KEY = 'eventPosterBrandKits';
+
+function getBrandKits() {
+    try {
+        const parsed = JSON.parse(localStorage.getItem(BRAND_KITS_KEY) || '[]');
+        return Array.isArray(parsed) ? parsed : [];
+    } catch (error) {
+        console.error('Unable to read brand kits:', error);
+        return [];
+    }
+}
+
+function setBrandKits(kits) {
+    localStorage.setItem(BRAND_KITS_KEY, JSON.stringify(kits));
+}
+
+function getBrandKitSettings() {
+    const template = document.getElementById('template').value;
+    return {
+        template,
+        accentColor: userAccentColor || templateAccentDefaults[template] || '#6C5CE7',
+        posterSize: document.getElementById('posterSize').value,
+        textPosition: textPositionOffset
+    };
+}
+
+function applyBrandKitSettings(settings) {
+    if (!settings || typeof settings !== 'object') return false;
+    if (!templates[settings.template]) return false;
+    if (!posterSizes[settings.posterSize]) return false;
+
+    document.getElementById('template').value = settings.template;
+    document.getElementById('posterSize').value = settings.posterSize;
+
+    const position = Number.isInteger(settings.textPosition)
+        ? Math.max(-200, Math.min(200, settings.textPosition))
+        : 0;
+    textPositionOffset = position;
+    document.getElementById('textPositionSlider').value = String(position);
+    document.getElementById('textPositionValue').textContent = String(position);
+
+    const accent = typeof settings.accentColor === 'string' &&
+        /^#[0-9a-f]{6}$/i.test(settings.accentColor)
+        ? settings.accentColor
+        : templateAccentDefaults[settings.template];
+    userAccentColor = accent;
+    document.getElementById('accentColor').value = accent;
+
+    const size = posterSizes[settings.posterSize];
+    canvas.width = size.width;
+    canvas.height = size.height;
+
+    if (document.getElementById('eventName').value.trim()) generatePoster();
+    saveDraft();
+    return true;
+}
+
+function refreshBrandKitSelect(selectedId = '') {
+    const select = document.getElementById('brandKitSelect');
+    if (!select) return;
+    const kits = getBrandKits();
+    select.innerHTML = '<option value="">Choose a brand kit</option>';
+
+    kits.forEach(kit => {
+        const option = document.createElement('option');
+        option.value = kit.id;
+        option.textContent = kit.name;
+        select.appendChild(option);
+    });
+
+    if (selectedId && kits.some(kit => kit.id === selectedId)) {
+        select.value = selectedId;
+    }
+}
+
+function createBrandKitId() {
+    return `brand-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+function initializeBrandKits() {
+    refreshBrandKitSelect();
+
+    const select = document.getElementById('brandKitSelect');
+    const nameInput = document.getElementById('brandKitName');
+
+    if (select) {
+        select.addEventListener('change', () => {
+            const kit = getBrandKits().find(item => item.id === select.value);
+            if (kit) nameInput.value = kit.name;
+        });
+    }
+
+    const saveBtn = document.getElementById('saveBrandKit');
+    if (saveBtn) {
+        saveBtn.addEventListener('click', () => {
+            const name = nameInput.value.trim();
+            if (!name) {
+                showToast('Enter a name for your brand kit', 'error');
+                nameInput.focus();
+                return;
+            }
+
+            const kits = getBrandKits();
+            const selectedId = select.value;
+            const existing = kits.find(kit => kit.id === selectedId);
+
+            if (existing) {
+                existing.name = name;
+                existing.settings = getBrandKitSettings();
+                existing.updatedAt = new Date().toISOString();
+                setBrandKits(kits);
+                refreshBrandKitSelect(existing.id);
+                showToast('Brand kit renamed and saved', 'success');
+            } else {
+                const kit = {
+                    id: createBrandKitId(),
+                    name,
+                    settings: getBrandKitSettings(),
+                    createdAt: new Date().toISOString(),
+                    updatedAt: new Date().toISOString()
+                };
+                kits.push(kit);
+                setBrandKits(kits);
+                refreshBrandKitSelect(kit.id);
+                nameInput.value = kit.name;
+                showToast('Brand kit saved', 'success');
+            }
+        });
+    }
+
+    const applyBtn = document.getElementById('applyBrandKit');
+    if (applyBtn) {
+        applyBtn.addEventListener('click', () => {
+            const kit = getBrandKits().find(item => item.id === select.value);
+            if (!kit) {
+                showToast('Choose a brand kit first', 'error');
+                return;
+            }
+            if (applyBrandKitSettings(kit.settings)) {
+                showToast(`Applied ${kit.name}`, 'success');
+            } else {
+                showToast('This brand kit contains unsupported settings', 'error');
+            }
+        });
+    }
+
+    const duplicateBtn = document.getElementById('duplicateBrandKit');
+    if (duplicateBtn) {
+        duplicateBtn.addEventListener('click', () => {
+            const kits = getBrandKits();
+            const kit = kits.find(item => item.id === select.value);
+            if (!kit) {
+                showToast('Choose a brand kit to duplicate', 'error');
+                return;
+            }
+            const duplicate = {
+                id: createBrandKitId(),
+                name: `${kit.name} Copy`,
+                settings: { ...kit.settings },
+                createdAt: new Date().toISOString(),
+                updatedAt: new Date().toISOString()
+            };
+            kits.push(duplicate);
+            setBrandKits(kits);
+            refreshBrandKitSelect(duplicate.id);
+            nameInput.value = duplicate.name;
+            showToast('Brand kit duplicated', 'success');
+        });
+    }
+
+    const deleteBtn = document.getElementById('deleteBrandKit');
+    if (deleteBtn) {
+        deleteBtn.addEventListener('click', () => {
+            const kit = getBrandKits().find(item => item.id === select.value);
+            if (!kit) {
+                showToast('Choose a brand kit to delete', 'error');
+                return;
+            }
+            if (!window.confirm(`Delete "${kit.name}"?`)) return;
+            setBrandKits(getBrandKits().filter(item => item.id !== kit.id));
+            refreshBrandKitSelect();
+            nameInput.value = '';
+            showToast('Brand kit deleted', 'success');
+        });
+    }
+
+    const exportBtn = document.getElementById('exportBrandKit');
+    if (exportBtn) {
+        exportBtn.addEventListener('click', () => {
+            const kit = getBrandKits().find(item => item.id === select.value);
+            if (!kit) {
+                showToast('Choose a brand kit to export', 'error');
+                return;
+            }
+            const exportData = {
+                format: 'event-poster-generator-brand-kit',
+                version: 1,
+                name: kit.name,
+                settings: kit.settings
+            };
+            const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `${kit.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'brand-kit'}.json`;
+            link.click();
+            URL.revokeObjectURL(url);
+            showToast('Brand kit exported', 'success');
+        });
+    }
+
+    const importButton = document.getElementById('importBrandKitButton');
+    const importInput = document.getElementById('importBrandKit');
+    if (importButton && importInput) {
+        importButton.addEventListener('click', () => importInput.click());
+        importInput.addEventListener('change', async () => {
+            const file = importInput.files && importInput.files[0];
+            if (!file) return;
+
+            try {
+                const data = JSON.parse(await file.text());
+                if (data.format !== 'event-poster-generator-brand-kit' ||
+                    data.version !== 1 ||
+                    typeof data.name !== 'string' ||
+                    !data.settings) {
+                    throw new Error('Invalid brand kit format');
+                }
+
+                const settings = data.settings;
+                if (!templates[settings.template] || !posterSizes[settings.posterSize]) {
+                    throw new Error('Brand kit uses unsupported settings');
+                }
+
+                const kits = getBrandKits();
+                const kit = {
+                    id: createBrandKitId(),
+                    name: data.name.trim().slice(0, 80) || 'Imported Brand Kit',
+                    settings: {
+                        template: settings.template,
+                        accentColor: /^#[0-9a-f]{6}$/i.test(settings.accentColor)
+                            ? settings.accentColor
+                            : templateAccentDefaults[settings.template],
+                        posterSize: settings.posterSize,
+                        textPosition: Number.isInteger(settings.textPosition)
+                            ? Math.max(-200, Math.min(200, settings.textPosition))
+                            : 0
+                    },
+                    createdAt: new Date().toISOString(),
+                    updatedAt: new Date().toISOString()
+                };
+                kits.push(kit);
+                setBrandKits(kits);
+                refreshBrandKitSelect(kit.id);
+                nameInput.value = kit.name;
+                showToast('Brand kit imported', 'success');
+            } catch (error) {
+                console.error('Brand kit import failed:', error);
+                showToast('Could not import this brand kit', 'error');
+            } finally {
+                importInput.value = '';
+            }
+        });
+    }
 }
 
 // ===== POSTER SIZE HANDLER =====
@@ -515,6 +809,7 @@ if (accentColorPicker) {
     accentColorPicker.addEventListener('input', function() {
         userAccentColor = this.value;
         if (document.getElementById('eventName').value.trim()) generatePoster();
+        saveDraft();
     });
 }
 
@@ -526,6 +821,7 @@ if (resetAccentBtn) {
         const picker = document.getElementById('accentColor');
         if (picker) picker.value = templateAccentDefaults[tmpl] || '#6C5CE7';
         if (document.getElementById('eventName').value.trim()) generatePoster();
+        saveDraft();
     });
 }
 
@@ -541,6 +837,7 @@ if (textPositionSlider) {
         textPositionOffset = parseInt(this.value);
         document.getElementById('textPositionValue').textContent = this.value;
         if (document.getElementById('eventName').value.trim()) generatePoster();
+        saveDraft();
     });
 }
 
@@ -1093,5 +1390,6 @@ function drawWelcomeScreen() {
 }
 
 window.addEventListener('load', () => {
+    initializeBrandKits();
     if (!loadDraft()) drawWelcomeScreen();
 });
