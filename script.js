@@ -1501,14 +1501,19 @@ function wrapText(context, text, x, y, maxWidth, lineHeight) {
 }
 
 // ===== DOWNLOAD BUTTON =====
-downloadBtn.addEventListener('click', async () => {
+async function downloadPoster(format) {
     await refreshPosterForExport();
     const link = document.createElement('a');
     const eventName = document.getElementById('eventName').value || 'event';
-    link.download = `${eventName.toLowerCase().replace(/\s+/g, '-')}-poster.png`;
-    link.href = canvas.toDataURL('image/png', 1.0);
+    const extension = format === 'jpeg' ? 'jpg' : 'png';
+    const quality = format === 'jpeg' ? 0.95 : 1.0;
+    link.download = `${eventName.toLowerCase().replace(/\s+/g, '-')}-poster.${extension}`;
+    link.href = canvas.toDataURL(`image/${format}`, quality);
     link.click();
-});
+}
+
+downloadBtn.addEventListener('click', () => downloadPoster('png'));
+document.getElementById('downloadJpgBtn').addEventListener('click', () => downloadPoster('jpeg'));
 
 // ===== COPY TO CLIPBOARD =====
 const copyBtn = document.getElementById('copyBtn');
