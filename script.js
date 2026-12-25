@@ -22,6 +22,24 @@ const templateFonts = {
     retro: '"Courier New", Courier, monospace'
 };
 
+const titleFonts = {
+    clean: 'Arial, "Helvetica Neue", sans-serif',
+    editorial: 'Georgia, "Times New Roman", serif',
+    display: 'Impact, "Arial Black", sans-serif',
+    rounded: '"Trebuchet MS", Arial, sans-serif',
+    mono: '"Courier New", Courier, monospace'
+};
+
+const themeLabels = {
+    modern: { name: 'Modern', description: 'Clean & balanced' },
+    bold: { name: 'Bold', description: 'Bright & energetic' },
+    minimal: { name: 'Minimal', description: 'Simple & calm' },
+    retro: { name: 'Retro', description: 'Vintage & playful' },
+    festival: { name: 'Festival', description: 'Colorful & lively' },
+    elegant: { name: 'Elegant', description: 'Classic & refined' },
+    nature: { name: 'Nature', description: 'Earthy & peaceful' }
+};
+
 const templates = {
     modern: {
         bgColor: '#FFFFFF',
@@ -51,20 +69,95 @@ const templates = {
         secondaryColor: '#FFD93D',
         accentColor: '#6BCF7F',
         textColor: '#2C3E50'
+    },
+    festival: {
+        bgColor: '#FFF1E8',
+        primaryColor: '#713D91',
+        secondaryColor: '#FFB627',
+        accentColor: '#F05D5E',
+        textColor: '#FFFFFF'
+    },
+    elegant: {
+        bgColor: '#FBF7F1',
+        primaryColor: '#332D2A',
+        secondaryColor: '#E8DED2',
+        accentColor: '#9A7248',
+        textColor: '#332D2A'
+    },
+    nature: {
+        bgColor: '#173B2F',
+        primaryColor: '#173B2F',
+        secondaryColor: '#DCE7D2',
+        accentColor: '#A8C686',
+        textColor: '#FFFFFF'
     }
 };
 
 let uploadedImage = null;
 let textPositionOffset = 0;
 let userAccentColor = null;
+let titleFontChoice = 'clean';
 let qrRenderGeneration = 0;
 let qrRenderPromise = Promise.resolve();
+let imageSearchPage = 1;
+let imageSearchHasMore = false;
+let imageSearchRequestId = 0;
 const templateAccentDefaults = {
     modern: '#6C5CE7',
     bold: '#FF6B6B',
     minimal: '#E74C3C',
-    retro: '#FF6B9D'
+    retro: '#FF6B9D',
+    festival: '#F05D5E',
+    elegant: '#9A7248',
+    nature: '#A8C686'
 };
+
+function getEventTitleFont() {
+    return titleFonts[titleFontChoice] || titleFonts.clean;
+}
+
+function updateThemeChoices() {
+    const container = document.getElementById('themeChoices');
+    const templateSelect = document.getElementById('template');
+    if (!container || !templateSelect) return;
+
+    const existingCards = container.querySelectorAll('.theme-card');
+    if (existingCards.length === Object.keys(themeLabels).length) {
+        existingCards.forEach(button => {
+            button.setAttribute('aria-pressed', String(templateSelect.value === button.dataset.themeId));
+        });
+        return;
+    }
+
+    container.replaceChildren();
+    Object.entries(themeLabels).forEach(([id, theme]) => {
+        const colors = templates[id];
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'theme-card';
+        button.dataset.themeId = id;
+        button.setAttribute('aria-pressed', String(templateSelect.value === id));
+        button.setAttribute('aria-label', `${theme.name}: ${theme.description}`);
+        button.addEventListener('click', () => {
+            templateSelect.value = id;
+            templateSelect.dispatchEvent(new Event('change', { bubbles: true }));
+        });
+
+        const swatch = document.createElement('span');
+        swatch.className = 'theme-swatch';
+        swatch.style.background = `linear-gradient(145deg, ${colors.bgColor} 15%, ${colors.accentColor} 85%)`;
+
+        const copy = document.createElement('span');
+        copy.className = 'theme-card-copy';
+        const name = document.createElement('strong');
+        name.textContent = theme.name;
+        const description = document.createElement('small');
+        description.textContent = theme.description;
+        copy.append(name, description);
+        button.append(swatch, copy);
+        container.appendChild(button);
+    });
+}
 
 // ===== TOAST NOTIFICATIONS =====
 function showToast(message, type = 'info') {
@@ -99,6 +192,7 @@ function saveDraft() {
         eventLocation: document.getElementById('eventLocation').value,
         eventDetails: document.getElementById('eventDetails').value,
         template: document.getElementById('template').value,
+        titleFont: titleFontChoice,
         posterSize: document.getElementById('posterSize').value,
         accentColor: userAccentColor,
         textPosition: textPositionOffset,
@@ -127,8 +221,11 @@ function loadDraft() {
 
     ['eventName','eventDate','eventTime','eventLocation','eventDetails','template','posterSize'].forEach(id => {
         const el = document.getElementById(id);
-        if (el && draft[id]) el.value = draft[id];
+        if (el && draft[id] && (id !== 'template' || templates[draft[id]])) el.value = draft[id];
     });
+    titleFontChoice = titleFonts[draft.titleFont] ? draft.titleFont : 'clean';
+    document.getElementById('titleFont').value = titleFontChoice;
+    updateThemeChoices();
 
     const size = posterSizes[draft.posterSize] || posterSizes['print'];
     canvas.width = size.width;
@@ -174,6 +271,18 @@ function clearDraft() {
         if (el) el.value = '';
     });
     document.getElementById('template').value = 'modern';
+    uploadedImage = null;
+    userAccentColor = null;
+    textPositionOffset = 0;
+    document.getElementById('textPositionSlider').value = '0';
+    document.getElementById('textPositionValue').textContent = '0';
+    document.getElementById('accentColor').value = templateAccentDefaults.modern;
+    document.getElementById('imagePreview').hidden = true;
+    document.getElementById('imagePreview').removeAttribute('src');
+    document.getElementById('imageUpload').value = '';
+    titleFontChoice = 'clean';
+    document.getElementById('titleFont').value = titleFontChoice;
+    updateThemeChoices();
     document.getElementById('posterSize').value = 'print';
     document.getElementById('qrValue').value = '';
     document.getElementById('qrLabel').value = '';
@@ -212,6 +321,7 @@ function getBrandKitSettings() {
     const template = document.getElementById('template').value;
     return {
         template,
+        titleFont: titleFontChoice,
         accentColor: userAccentColor || templateAccentDefaults[template] || '#6C5CE7',
         posterSize: document.getElementById('posterSize').value,
         textPosition: textPositionOffset
@@ -224,7 +334,10 @@ function applyBrandKitSettings(settings) {
     if (!posterSizes[settings.posterSize]) return false;
 
     document.getElementById('template').value = settings.template;
+    titleFontChoice = titleFonts[settings.titleFont] ? settings.titleFont : 'clean';
+    document.getElementById('titleFont').value = titleFontChoice;
     document.getElementById('posterSize').value = settings.posterSize;
+    updateThemeChoices();
 
     const position = Number.isInteger(settings.textPosition)
         ? Math.max(-200, Math.min(200, settings.textPosition))
@@ -431,6 +544,7 @@ function initializeBrandKits() {
                     name: data.name.trim().slice(0, 80) || 'Imported Brand Kit',
                     settings: {
                         template: settings.template,
+                        titleFont: titleFonts[settings.titleFont] ? settings.titleFont : 'clean',
                         accentColor: /^#[0-9a-f]{6}$/i.test(settings.accentColor)
                             ? settings.accentColor
                             : templateAccentDefaults[settings.template],
@@ -465,10 +579,7 @@ if (posterSizeSelect) {
         canvas.width = size.width;
         canvas.height = size.height;
 
-        const eventName = document.getElementById('eventName').value;
-        if (eventName) {
-            generatePoster();
-        }
+        generatePoster();
         saveDraft();
     });
 }
@@ -487,8 +598,9 @@ if (imageUpload) {
                     const preview = document.getElementById('imagePreview');
                     if (preview) {
                         preview.src = event.target.result;
-                        preview.style.display = 'block';
+                        preview.hidden = false;
                     }
+                    generatePoster();
                 };
                 img.src = event.target.result;
             };
@@ -538,11 +650,14 @@ if (aiRecommendBtn) {
             const recommendation = typeof data.recommendation === 'string'
                 ? data.recommendation.trim()
                 : '';
-            if (!['modern', 'bold', 'minimal', 'retro'].includes(selectedTemplate) || !recommendation) {
+            if (!Object.prototype.hasOwnProperty.call(templates, selectedTemplate) || !recommendation) {
                 throw new Error('The recommendation service returned an invalid recommendation.');
             }
             
             document.getElementById('template').value = selectedTemplate;
+            updateThemeChoices();
+            userAccentColor = null;
+            document.getElementById('accentColor').value = templateAccentDefaults[selectedTemplate];
             saveDraft();
             generatePoster();
             
@@ -552,252 +667,185 @@ if (aiRecommendBtn) {
                 resultDiv.style.display = 'block';
             }
             
-            aiRecommendBtn.textContent = 'Template Selected!';
+            aiRecommendBtn.textContent = 'Theme selected!';
             setTimeout(() => {
-                aiRecommendBtn.textContent = 'AI: Recommend Best Template';
+                aiRecommendBtn.textContent = 'Recommend a theme for my event';
                 aiRecommendBtn.disabled = false;
             }, 2000);
             
         } catch (error) {
             console.error('AI Error:', error);
             showToast(error.message || 'AI recommendation failed. Please try again!', 'error');
-            aiRecommendBtn.textContent = 'AI: Recommend Best Template';
+            aiRecommendBtn.textContent = 'Recommend a theme for my event';
             aiRecommendBtn.disabled = false;
         }
     });
 }
 
-// ===== SMART IMAGE SEARCH (VERCEL SERVERLESS) =====
+// ===== BACKGROUND PHOTO SEARCH =====
 const searchBtn = document.getElementById('searchBtn');
-if (searchBtn) {
-    searchBtn.addEventListener('click', async function() {
-        const query = document.getElementById('imageSearch').value.toLowerCase().trim();
-        if (!query) {
-            showToast('Please enter a search term', 'error');
-            return;
-        }
-        
-        const resultsDiv = document.getElementById('imageResults');
-        resultsDiv.innerHTML = '<p style="color: #667eea; text-align: center; grid-column: 1 / -1;">Searching...</p>';
-        
-        const searchTerms = getRelatedTerms(query);
-        
-        try {
-            const promises = searchTerms.map(term =>
-                fetch(`/api/unsplash?query=${encodeURIComponent(term)}`)
-                    .then(r => r.json())
-            );
-            
-            const results = await Promise.all(promises);
-            
-            const allPhotos = [];
-            const seenIds = new Set();
-            
-            results.forEach(data => {
-                if (data.results) {
-                    data.results.forEach(photo => {
-                        if (!seenIds.has(photo.id) && allPhotos.length < 8) {
-                            allPhotos.push(photo);
-                            seenIds.add(photo.id);
-                        }
-                    });
-                }
-            });
-            
-            if (allPhotos.length === 0) {
-                resultsDiv.innerHTML = '<p style="color: #e74c3c; text-align: center; grid-column: 1 / -1;">No images found!</p>';
-                return;
-            }
-            
-            resultsDiv.innerHTML = '';
-            allPhotos.forEach(photo => {
-                const div = document.createElement('div');
-                div.style.cssText = 'cursor: pointer; border-radius: 8px; overflow: hidden; border: 2px solid transparent; transition: all 0.3s;';
-                div.onmouseover = () => div.style.borderColor = '#667eea';
-                div.onmouseout = () => div.style.borderColor = 'transparent';
-                
-                const img = document.createElement('img');
-                img.src = photo.urls.small;
-                img.style.cssText = 'width: 100%; height: 120px; object-fit: cover; display: block;';
-                img.onclick = () => selectUnsplashImage(photo.urls.regular);
-                
-                div.appendChild(img);
-                resultsDiv.appendChild(div);
-            });
-            
-            const credit = document.createElement('p');
-            credit.style.cssText = 'grid-column: 1 / -1; font-size: 0.75rem; color: #7f8c8d; text-align: center; margin-top: 0.5rem;';
-            credit.innerHTML = `Photos by <a href="https://unsplash.com" target="_blank" style="color: #667eea;">Unsplash</a>`;
-            resultsDiv.appendChild(credit);
-            
-        } catch (error) {
-            console.error('Error:', error);
-            resultsDiv.innerHTML = '<p style="color: #e74c3c; text-align: center; grid-column: 1 / -1;">Error loading images!</p>';
-        }
-    });
-}
-
-function getRelatedTerms(query) {
-    const map = {
-        'party': ['party', 'celebration', 'balloons'],
-        'wedding': ['wedding', 'bride', 'flowers'],
-        'church': ['church', 'worship', 'prayer'],
-        'community': ['community', 'people', 'gathering'],
-        'nature': ['nature', 'forest', 'landscape'],
-        'food': ['food', 'meal', 'restaurant'],
-        'diva': ['fashion', 'glamour', 'elegant woman'],
-        'hospital': ['hospital', 'medical', 'healthcare'],
-        'business': ['business', 'office', 'professional'],
-        'school': ['school', 'students', 'education'],
-        'sports': ['sports', 'fitness', 'athlete'],
-        'music': ['music', 'concert', 'performance'],
-        'tech': ['technology', 'computer', 'digital'],
-        'kids': ['children', 'family', 'play'],
-        'love': ['love', 'heart', 'romance'],
-        'clothes': ['clothing', 'fashion', 'wardrobe'],
-        'people': ['people', 'crowd', 'group']
-    };
-    
-    for (const [key, terms] of Object.entries(map)) {
-        if (query.includes(key) || key.includes(query)) {
-            return terms;
-        }
-    }
-    
-    return [query, `${query} event`, `${query} background`];
-}
-
-function selectUnsplashImage(imageUrl) {
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.onload = function() {
-        uploadedImage = img;
-        const preview = document.getElementById('imagePreview');
-        if (preview) {
-            preview.src = imageUrl;
-            preview.style.display = 'block';
-        }
-        showToast('Image selected! Click Generate Poster.', 'success');
-    };
-    img.src = imageUrl;
-}
-
-// ===== SEARCH SUGGESTIONS =====
+const loadMoreImagesButton = document.getElementById('loadMoreImages');
 const imageSearchInput = document.getElementById('imageSearch');
-const suggestionsDiv = document.getElementById('searchSuggestions');
+const imageProviderSelect = document.getElementById('imageProvider');
+const imageResults = document.getElementById('imageResults');
+const imageSearchStatus = document.getElementById('imageSearchStatus');
 
-if (imageSearchInput && suggestionsDiv) {
-    showSuggestions(['church', 'party', 'wedding', 'nature', 'business']);
-    
-    imageSearchInput.addEventListener('input', function() {
-        const value = this.value.toLowerCase().trim();
-        
-        if (value.length < 2) {
-            showSuggestions(['church', 'party', 'wedding', 'nature', 'business']);
-            return;
-        }
-        
-        const suggestions = getSuggestions(value);
-        if (suggestions.length > 0) {
-            showSuggestions(suggestions);
-        } else {
-            showSuggestions(['church', 'party', 'wedding', 'nature', 'business']);
-        }
-    });
-    
-    imageSearchInput.addEventListener('focus', function() {
-        const value = this.value.toLowerCase().trim();
-        if (value.length < 2) {
-            showSuggestions(['church', 'party', 'wedding', 'nature', 'business']);
-        }
-    });
-}
+async function searchBackgroundImages(page = 1) {
+    const requestId = ++imageSearchRequestId;
+    const query = imageSearchInput.value.trim();
+    if (!query) {
+        searchBtn.disabled = false;
+        loadMoreImagesButton.disabled = false;
+        loadMoreImagesButton.hidden = true;
+        imageSearchHasMore = false;
+        imageSearchStatus.textContent = 'Enter a topic or choose a category to find photos.';
+        return;
+    }
 
-function showSuggestions(suggestions) {
-    const suggestDiv = document.getElementById('searchSuggestions');
-    if (!suggestDiv) return;
-    
-    suggestDiv.innerHTML = '';
-    
-    suggestions.forEach(word => {
-        const btn = document.createElement('button');
-        btn.textContent = word;
-        btn.type = 'button';
-        btn.style.cssText = `
-            padding: 0.5rem 1rem;
-            background: rgba(102, 92, 238, 0.15);
-            border: 2px solid rgba(102, 92, 238, 0.4);
-            border-radius: 25px;
-            color: #667eea;
-            cursor: pointer;
-            font-size: 0.9rem;
-            transition: all 0.2s;
-            font-weight: 600;
-        `;
-        
-        btn.onmouseover = () => {
-            btn.style.background = 'rgba(102, 92, 238, 0.3)';
-            btn.style.borderColor = '#667eea';
-            btn.style.transform = 'translateY(-2px)';
-        };
-        
-        btn.onmouseout = () => {
-            btn.style.background = 'rgba(102, 92, 238, 0.15)';
-            btn.style.borderColor = 'rgba(102, 92, 238, 0.4)';
-            btn.style.transform = 'translateY(0)';
-        };
-        
-        btn.onclick = () => {
-            document.getElementById('imageSearch').value = word;
-            document.getElementById('searchBtn').click();
-        };
-        
-        suggestDiv.appendChild(btn);
-    });
-}
+    const provider = imageProviderSelect.value;
+    const providerLabel = provider === 'pexels' ? 'Pexels' : 'Unsplash';
+    const isNewSearch = page === 1;
+    searchBtn.disabled = true;
+    loadMoreImagesButton.disabled = true;
+    imageSearchStatus.textContent = isNewSearch ? `Searching ${providerLabel}…` : 'Loading more photos…';
+    if (isNewSearch) imageResults.replaceChildren();
 
-function getSuggestions(query) {
-    const suggestionMap = {
-        'ch': ['church', 'worship', 'celebration'],
-        'chu': ['church', 'worship', 'prayer'],
-        'pa': ['party', 'celebration', 'people'],
-        'par': ['party', 'celebration', 'gathering'],
-        'we': ['wedding', 'bride', 'celebration'],
-        'wed': ['wedding', 'bride', 'love'],
-        'bu': ['business', 'office', 'meeting'],
-        'bus': ['business', 'professional', 'corporate'],
-        'na': ['nature', 'forest', 'landscape'],
-        'nat': ['nature', 'trees', 'mountains'],
-        'fo': ['food', 'restaurant', 'meal'],
-        'foo': ['food', 'cooking', 'dinner'],
-        'church': ['worship', 'prayer', 'cross', 'faith', 'bible'],
-        'party': ['celebration', 'balloons', 'confetti', 'dancing', 'cake'],
-        'wedding': ['bride', 'groom', 'flowers', 'rings', 'love'],
-        'business': ['office', 'meeting', 'professional', 'corporate', 'team'],
-        'nature': ['forest', 'mountains', 'sunset', 'trees', 'landscape'],
-        'community': ['people', 'gathering', 'volunteers', 'together', 'crowd'],
-        'school': ['students', 'classroom', 'learning', 'education', 'books'],
-        'food': ['restaurant', 'dinner', 'cooking', 'meal', 'chef'],
-        'diva': ['fashion', 'glamour', 'style', 'elegant', 'beauty'],
-        'hospital': ['medical', 'healthcare', 'doctor', 'clinic', 'nurse'],
-        'sports': ['fitness', 'athlete', 'game', 'active', 'competition'],
-        'music': ['concert', 'instruments', 'performance', 'band', 'singing'],
-        'tech': ['technology', 'computers', 'digital', 'innovation', 'coding'],
-        'kids': ['children', 'family', 'play', 'fun', 'toys'],
-        'love': ['heart', 'romance', 'couple', 'valentine', 'flowers'],
-        'fitness': ['gym', 'exercise', 'workout', 'health', 'training'],
-        'coffee': ['cafe', 'espresso', 'morning', 'beans', 'latte'],
-        'beach': ['ocean', 'sand', 'summer', 'vacation', 'tropical']
-    };
-    
-    for (const [key, suggestions] of Object.entries(suggestionMap)) {
-        if (query === key || query.startsWith(key) || key.includes(query)) {
-            return suggestions.slice(0, 5);
+    try {
+        const params = new URLSearchParams({ query, page: String(page) });
+        const response = await fetch(`/api/${provider}?${params}`);
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) {
+            throw new Error(data.error || `${providerLabel} search is unavailable right now.`);
+        }
+        if (requestId !== imageSearchRequestId) return;
+
+        const photos = provider === 'pexels'
+            ? (Array.isArray(data.photos) ? data.photos : []).map(photo => ({
+                id: photo.id,
+                thumbnail: photo.src?.medium,
+                image: photo.src?.large2 || photo.src?.large,
+                photographer: photo.photographer || 'Pexels contributor',
+                creditUrl: photo.url,
+                provider: 'Pexels'
+            }))
+            : (Array.isArray(data.results) ? data.results : []).map(photo => ({
+                id: photo.id,
+                thumbnail: photo.urls?.small,
+                image: photo.urls?.regular,
+                photographer: photo.user?.name || 'Unsplash contributor',
+                creditUrl: photo.user?.links?.html || photo.links?.html || 'https://unsplash.com',
+                provider: 'Unsplash'
+            }));
+
+        const fallbackCreditUrl = provider === 'pexels' ? 'https://www.pexels.com' : 'https://unsplash.com';
+        const validPhotos = photos
+            .filter(photo => isHttpsUrl(photo.thumbnail) && isHttpsUrl(photo.image))
+            .map(photo => ({
+                ...photo,
+                creditUrl: isHttpsUrl(photo.creditUrl)
+                    ? new URL(photo.creditUrl).href
+                    : fallbackCreditUrl
+            }));
+        validPhotos.forEach(photo => renderPhotoCard(photo));
+
+        imageSearchPage = page;
+        imageSearchHasMore = page < 100 && (provider === 'pexels'
+            ? page * 12 < Number(data.total_results || 0)
+            : page < Number(data.total_pages || 0));
+        loadMoreImagesButton.hidden = !imageSearchHasMore;
+        imageSearchStatus.textContent = validPhotos.length
+            ? `${imageResults.querySelectorAll('.photo-card').length} photos from ${providerLabel}. Select one to preview it.`
+            : page === 1 ? `No photos found for “${query}”. Try another search.` : 'No more photos found.';
+    } catch (error) {
+        if (requestId !== imageSearchRequestId) return;
+        console.error(`${providerLabel} photo search failed:`, error);
+        imageSearchStatus.textContent = error.message || `${providerLabel} search failed. Try again.`;
+        loadMoreImagesButton.hidden = true;
+    } finally {
+        if (requestId === imageSearchRequestId) {
+            searchBtn.disabled = false;
+            loadMoreImagesButton.disabled = false;
         }
     }
-    
-    return ['church', 'party', 'nature', 'food', 'business'];
 }
+
+function isHttpsUrl(value) {
+    try {
+        return new URL(value).protocol === 'https:';
+    } catch {
+        return false;
+    }
+}
+
+function renderPhotoCard(photo) {
+    const card = document.createElement('article');
+    card.className = 'photo-card';
+
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'photo-select';
+    button.setAttribute('aria-pressed', 'false');
+    button.setAttribute('aria-label', `Use photo by ${photo.photographer}`);
+    button.addEventListener('click', () => selectBackgroundImage(photo.image, button));
+
+    const image = document.createElement('img');
+    image.src = photo.thumbnail;
+    image.alt = '';
+    image.loading = 'lazy';
+    button.appendChild(image);
+
+    const credit = document.createElement('a');
+    credit.className = 'photo-credit';
+    credit.href = photo.creditUrl;
+    credit.target = '_blank';
+    credit.rel = 'noopener noreferrer';
+    credit.textContent = `${photo.photographer} · ${photo.provider}`;
+
+    card.append(button, credit);
+    imageResults.appendChild(card);
+}
+
+function selectBackgroundImage(imageUrl, selectedButton = null) {
+    const image = new Image();
+    image.crossOrigin = 'anonymous';
+    image.onload = () => {
+        uploadedImage = image;
+        const preview = document.getElementById('imagePreview');
+        preview.src = imageUrl;
+        preview.hidden = false;
+        document.querySelectorAll('.photo-select').forEach(button => {
+            button.setAttribute('aria-pressed', String(button === selectedButton));
+            button.closest('.photo-card').classList.toggle('is-selected', button === selectedButton);
+        });
+        generatePoster();
+        saveDraft();
+        showToast('Background added to your poster', 'success');
+    };
+    image.onerror = () => {
+        imageSearchStatus.textContent = 'Could not load that photo. Please choose another one.';
+    };
+    image.src = imageUrl;
+}
+
+searchBtn.addEventListener('click', () => searchBackgroundImages(1));
+loadMoreImagesButton.addEventListener('click', () => {
+    if (imageSearchHasMore) searchBackgroundImages(imageSearchPage + 1);
+});
+imageSearchInput.addEventListener('keydown', event => {
+    if (event.key === 'Enter') {
+        event.preventDefault();
+        searchBackgroundImages(1);
+    }
+});
+imageProviderSelect.addEventListener('change', () => {
+    if (imageSearchInput.value.trim()) searchBackgroundImages(1);
+});
+document.querySelectorAll('.search-category').forEach(button => {
+    button.addEventListener('click', () => {
+        imageSearchInput.value = button.dataset.query;
+        searchBackgroundImages(1);
+    });
+});
 // ===== GENERATE POSTER =====
 function generatePoster() {
     const template = document.getElementById('template').value;
@@ -1021,10 +1069,20 @@ const templateSelect = document.getElementById('template');
 if (templateSelect) {
     templateSelect.addEventListener('change', () => {
         const tmpl = document.getElementById('template').value;
+        updateThemeChoices();
         userAccentColor = null;
         const picker = document.getElementById('accentColor');
         if (picker) picker.value = templateAccentDefaults[tmpl] || '#6C5CE7';
-        if (document.getElementById('eventName').value.trim()) generatePoster();
+        generatePoster();
+        saveDraft();
+    });
+}
+
+const titleFontSelect = document.getElementById('titleFont');
+if (titleFontSelect) {
+    titleFontSelect.addEventListener('change', () => {
+        titleFontChoice = titleFonts[titleFontSelect.value] ? titleFontSelect.value : 'clean';
+        generatePoster();
         saveDraft();
     });
 }
@@ -1034,7 +1092,7 @@ const accentColorPicker = document.getElementById('accentColor');
 if (accentColorPicker) {
     accentColorPicker.addEventListener('input', function() {
         userAccentColor = this.value;
-        if (document.getElementById('eventName').value.trim()) generatePoster();
+        generatePoster();
         saveDraft();
     });
 }
@@ -1046,7 +1104,7 @@ if (resetAccentBtn) {
         userAccentColor = null;
         const picker = document.getElementById('accentColor');
         if (picker) picker.value = templateAccentDefaults[tmpl] || '#6C5CE7';
-        if (document.getElementById('eventName').value.trim()) generatePoster();
+        generatePoster();
         saveDraft();
     });
 }
@@ -1079,6 +1137,12 @@ function drawPoster(templateName, name, date, time, location, details) {
         drawMinimalTemplate(template, name, date, time, location, details);
     } else if (templateName === 'retro') {
         drawRetroTemplate(template, name, date, time, location, details);
+    } else if (templateName === 'festival') {
+        drawFestivalTemplate(template, name, date, time, location, details);
+    } else if (templateName === 'elegant') {
+        drawElegantTemplate(template, name, date, time, location, details);
+    } else if (templateName === 'nature') {
+        drawNatureTemplate(template, name, date, time, location, details);
     }
 }
 
@@ -1105,7 +1169,7 @@ function drawModernTemplate(t, name, date, time, location, details) {
     const margin = 120;
     
     ctx.fillStyle = '#FFFFFF';
-    ctx.font = `900 ${Math.min(85, canvas.width * 0.095)}px ${templateFonts.modern}`;
+    ctx.font = `900 ${Math.min(85, canvas.width * 0.095)}px ${getEventTitleFont()}`;
     ctx.textAlign = 'center';
     ctx.shadowColor = 'rgba(0, 0, 0, 0.4)';
     ctx.shadowBlur = 20;
@@ -1209,7 +1273,7 @@ function drawBoldTemplate(t, name, date, time, location, details) {
     ctx.fill();
     
     ctx.fillStyle = '#FFFFFF';
-    ctx.font = `900 ${Math.min(100, canvas.width * 0.115)}px ${templateFonts.bold}`;
+    ctx.font = `900 ${Math.min(100, canvas.width * 0.115)}px ${getEventTitleFont()}`;
     ctx.textAlign = 'center';
     ctx.shadowColor = 'rgba(0, 0, 0, 0.4)';
     ctx.shadowBlur = 25;
@@ -1330,7 +1394,7 @@ function drawMinimalTemplate(t, name, date, time, location, details) {
     
     const leftMargin = 80;
     ctx.fillStyle = '#1A1A1A';
-    ctx.font = `900 ${Math.min(100, canvas.width * 0.115)}px ${templateFonts.minimal}`;
+    ctx.font = `900 ${Math.min(100, canvas.width * 0.115)}px ${getEventTitleFont()}`;
     ctx.textAlign = 'left';
     
     wrapText(ctx, name.toUpperCase(), leftMargin, 180 + textPositionOffset, canvas.width - leftMargin - 60, 110);
@@ -1407,7 +1471,7 @@ function drawRetroTemplate(t, name, date, time, location, details) {
     }
     
     ctx.fillStyle = accent;
-    ctx.font = `900 ${Math.min(110, canvas.width * 0.125)}px ${templateFonts.retro}`;
+    ctx.font = `900 ${Math.min(110, canvas.width * 0.125)}px ${getEventTitleFont()}`;
     ctx.textAlign = 'center';
     ctx.shadowColor = '#6BCF7F';
     ctx.shadowOffsetX = 10;
@@ -1462,6 +1526,157 @@ function drawRetroTemplate(t, name, date, time, location, details) {
     ctx.shadowOffsetX = 0;
     ctx.shadowOffsetY = 0;
 }
+
+function drawFestivalTemplate(t, name, date, time, location, details) {
+    const width = canvas.width;
+    const height = canvas.height;
+    const accent = userAccentColor || t.accentColor;
+
+    if (uploadedImage) {
+        ctx.drawImage(uploadedImage, 0, 0, width, height);
+        ctx.fillStyle = 'rgba(55, 25, 82, 0.55)';
+        ctx.fillRect(0, 0, width, height);
+    } else {
+        const gradient = ctx.createLinearGradient(0, 0, width, height);
+        gradient.addColorStop(0, t.primaryColor);
+        gradient.addColorStop(1, '#D4476A');
+        ctx.fillStyle = gradient;
+        ctx.fillRect(0, 0, width, height);
+    }
+
+    ctx.fillStyle = 'rgba(255, 182, 39, 0.7)';
+    [0.12, 0.88].forEach((ratio, index) => {
+        ctx.beginPath();
+        ctx.arc(width * ratio, height * (index ? 0.12 : 0.3), width * 0.09, 0, Math.PI * 2);
+        ctx.fill();
+    });
+
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = `900 ${Math.min(104, width * 0.115)}px ${getEventTitleFont()}`;
+    ctx.textAlign = 'center';
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.35)';
+    ctx.shadowBlur = 18;
+    wrapText(ctx, name.toUpperCase(), width / 2, height * 0.24 + textPositionOffset, width * 0.82, width * 0.12);
+    ctx.shadowBlur = 0;
+
+    const cardX = width * 0.09;
+    const cardY = height * 0.46;
+    const cardWidth = width * 0.82;
+    const cardHeight = height * 0.4;
+    ctx.fillStyle = '#FFFFFF';
+    roundRect(ctx, cardX, cardY, cardWidth, cardHeight, width * 0.035);
+    ctx.fill();
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = accent;
+    ctx.font = `700 ${Math.min(24, width * 0.03)}px ${templateFonts.modern}`;
+    ctx.fillText(`${date}  ·  ${time}`, width / 2, cardY + cardHeight * 0.22, cardWidth * 0.88);
+    ctx.fillStyle = t.primaryColor;
+    ctx.font = `800 ${Math.min(42, width * 0.05)}px ${getEventTitleFont()}`;
+    wrapText(ctx, location, width / 2, cardY + cardHeight * 0.5, cardWidth * 0.84, width * 0.055);
+    if (details) {
+        ctx.fillStyle = '#55465E';
+        ctx.font = `400 ${Math.min(28, width * 0.034)}px ${templateFonts.modern}`;
+        wrapText(ctx, details, width / 2, cardY + cardHeight * 0.78, cardWidth * 0.82, width * 0.04);
+    }
+}
+
+function drawElegantTemplate(t, name, date, time, location, details) {
+    const width = canvas.width;
+    const height = canvas.height;
+    const accent = userAccentColor || t.accentColor;
+
+    if (uploadedImage) {
+        ctx.drawImage(uploadedImage, 0, 0, width, height);
+        ctx.fillStyle = 'rgba(251, 247, 241, 0.72)';
+        ctx.fillRect(0, 0, width, height);
+    } else {
+        ctx.fillStyle = t.bgColor;
+        ctx.fillRect(0, 0, width, height);
+    }
+
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = Math.max(2, width * 0.004);
+    ctx.strokeRect(width * 0.07, height * 0.055, width * 0.86, height * 0.89);
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = accent;
+    ctx.font = `600 ${Math.min(24, width * 0.03)}px ${templateFonts.modern}`;
+    ctx.fillText('YOU ARE INVITED', width / 2, height * 0.17);
+
+    ctx.fillStyle = t.primaryColor;
+    ctx.font = `700 ${Math.min(104, width * 0.11)}px ${getEventTitleFont()}`;
+    wrapText(ctx, name, width / 2, height * 0.32 + textPositionOffset, width * 0.72, width * 0.12);
+
+    ctx.fillStyle = accent;
+    ctx.fillRect(width * 0.39, height * 0.43, width * 0.22, Math.max(2, width * 0.003));
+
+    ctx.fillStyle = t.primaryColor;
+    ctx.font = `600 ${Math.min(36, width * 0.043)}px ${templateFonts.modern}`;
+    ctx.fillText(`${date}  ·  ${time}`, width / 2, height * 0.56, width * 0.76);
+    ctx.font = `700 ${Math.min(44, width * 0.052)}px ${getEventTitleFont()}`;
+    wrapText(ctx, location, width / 2, height * 0.67, width * 0.72, width * 0.06);
+
+    if (details) {
+        ctx.fillStyle = '#625A55';
+        ctx.font = `400 ${Math.min(30, width * 0.036)}px ${templateFonts.modern}`;
+        wrapText(ctx, details, width / 2, height * 0.79, width * 0.72, width * 0.043);
+    }
+}
+
+function drawNatureTemplate(t, name, date, time, location, details) {
+    const width = canvas.width;
+    const height = canvas.height;
+    const accent = userAccentColor || t.accentColor;
+
+    if (uploadedImage) {
+        ctx.drawImage(uploadedImage, 0, 0, width, height);
+        ctx.fillStyle = 'rgba(15, 54, 41, 0.58)';
+        ctx.fillRect(0, 0, width, height);
+    } else {
+        const gradient = ctx.createLinearGradient(0, 0, width * 0.8, height);
+        gradient.addColorStop(0, '#315D43');
+        gradient.addColorStop(1, t.primaryColor);
+        ctx.fillStyle = gradient;
+        ctx.fillRect(0, 0, width, height);
+    }
+
+    ctx.fillStyle = 'rgba(168, 198, 134, 0.22)';
+    [[0.08, 0.16], [0.92, 0.35], [0.1, 0.82], [0.9, 0.9]].forEach(([x, y], index) => {
+        ctx.beginPath();
+        ctx.ellipse(width * x, height * y, width * 0.1, height * 0.045, index * 0.4, 0, Math.PI * 2);
+        ctx.fill();
+    });
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = `800 ${Math.min(100, width * 0.11)}px ${getEventTitleFont()}`;
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.4)';
+    ctx.shadowBlur = 18;
+    wrapText(ctx, name.toUpperCase(), width / 2, height * 0.25 + textPositionOffset, width * 0.82, width * 0.12);
+    ctx.shadowBlur = 0;
+
+    const cardX = width * 0.1;
+    const cardY = height * 0.48;
+    const cardWidth = width * 0.8;
+    const cardHeight = height * 0.38;
+    ctx.fillStyle = 'rgba(248, 250, 244, 0.96)';
+    roundRect(ctx, cardX, cardY, cardWidth, cardHeight, width * 0.03);
+    ctx.fill();
+
+    ctx.fillStyle = accent;
+    ctx.font = `700 ${Math.min(24, width * 0.03)}px ${templateFonts.modern}`;
+    ctx.fillText(`${date}  ·  ${time}`, width / 2, cardY + cardHeight * 0.22, cardWidth * 0.86);
+    ctx.fillStyle = '#173B2F';
+    ctx.font = `700 ${Math.min(44, width * 0.052)}px ${getEventTitleFont()}`;
+    wrapText(ctx, location, width / 2, cardY + cardHeight * 0.5, cardWidth * 0.82, width * 0.06);
+    if (details) {
+        ctx.fillStyle = '#42594D';
+        ctx.font = `400 ${Math.min(28, width * 0.034)}px ${templateFonts.modern}`;
+        wrapText(ctx, details, width / 2, cardY + cardHeight * 0.77, cardWidth * 0.8, width * 0.04);
+    }
+}
+
 // ===== HELPER FUNCTIONS =====
 function roundRect(ctx, x, y, width, height, radius) {
     ctx.beginPath();
@@ -1638,7 +1853,20 @@ function drawWelcomeScreen() {
     ctx.fillText('Start here', canvas.width/2, canvas.height/2 + 180);
 }
 
+document.getElementById('mobilePreviewButton').addEventListener('click', () => {
+    const preview = document.getElementById('posterPreview');
+    preview.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    preview.querySelector('h2').focus({ preventScroll: true });
+});
+
+document.getElementById('backToEditor').addEventListener('click', () => {
+    const editor = document.querySelector('.input-section h2');
+    editor.focus({ preventScroll: true });
+    editor.scrollIntoView({ behavior: 'smooth', block: 'start' });
+});
+
 window.addEventListener('load', () => {
     initializeBrandKits();
+    updateThemeChoices();
     if (!loadDraft()) drawWelcomeScreen();
 });
